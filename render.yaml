@@ -1,13 +1,9 @@
 services:
   - type: web
-    name: aziza
+    name: aziza-office
     runtime: node
     buildCommand: npm install
     startCommand: node server.js
     envVars:
       - key: NODE_VERSION
         value: "22"
-      - key: ADMIN_PASSWORD
-        sync: false
-      - key: GITHUB_TOKEN
-        sync: false
