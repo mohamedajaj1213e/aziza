@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>مكتب عزيزة العقاري | بيع وشراء وتأجير</title>
+  <meta name="description" content="مكتب عزيزة العقاري: بيع وشراء وتأجير المنازل والفيلات والأراضي والمحال والمزارع والسيارات في جميع المحافظات السورية، مع موقع كل إعلان على الخريطة.">
+  <meta property="og:title" content="مكتب عزيزة العقاري">
+  <meta property="og:description" content="بيع وشراء وتأجير في المحافظات السورية، مع خريطة لكل إعلان وقسم للعروض.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ar_SY">
+  <meta name="theme-color" content="#1e4636">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
+  <link rel="stylesheet" href="assets/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a class="skip" href="#view">تخطَّ إلى المحتوى</a>
+  <div class="sticky-bar">
+    <div class="topbar">
+      <div class="wrap topbar-row">
+        <span class="topbar-note">نخدم المحافظات السورية الأربع عشرة</span>
+        <span class="topbar-meta">
+          <span id="top-hours"></span>
+          <a id="top-phone" class="ltr" href="#">اتصل</a>
+        </span>
+      </div>
+    </div>
+    <header class="site-header">
+      <div class="wrap header-row">
+        <a class="brand" href="#/">
+          <svg class="mark" viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
+            <rect x="1" y="1" width="34" height="34" rx="10" fill="#1e4636"/>
+            <path d="M8 26V16a10 10 0 0 1 20 0v10" fill="none" stroke="#e4d2a8" stroke-width="1.7"/>
+            <path d="M8 26h20" stroke="#e4d2a8" stroke-width="1.7"/>
+          </svg>
+          <span>
+            <strong>عزيزة</strong>
+            <small>للعقارات</small>
+          </span>
+        </a>
+        <nav class="site-nav" id="site-nav" aria-label="التنقل الرئيسي">
+          <a href="#/" data-nav="home">الرئيسية</a>
+          <a href="#/listings" data-nav="listings">العقارات</a>
+          <a href="#/offers" data-nav="offers">العروض</a>
+          <a href="#/map" data-nav="map">الخريطة</a>
+          <a href="#/governorates" data-nav="governorates">المحافظات</a>
+          <a href="#/about" data-nav="about">المكتب</a>
+          <a href="#/contact" data-nav="contact">تواصل</a>
+          <a class="nav-request" href="#/request">اطلب عقاراً</a>
+        </nav>
+        <div class="header-actions">
+          <a class="icon-btn" href="#/favorites" data-nav="favorites" aria-label="المفضلة">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20s-7-4.4-7-9a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 4.6-7 9-7 9z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+            <span id="fav-count" class="count" hidden></span>
+          </a>
+          <a class="btn btn-ink btn-sm" href="#/request">اطلب عقاراً</a>
+          <button id="menu-btn" class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="site-nav">
+            <span class="sr">القائمة</span>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+  </div>
+  <main id="view"></main>
+  <footer class="site-footer" id="footer"></footer>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <noscript>
+    <p class="wrap noscript">يحتاج موقع عزيزة إلى تشغيل جافاسكربت لعرض الإعلانات والخريطة.</p>
+  </noscript>
+  <script src="assets/leaflet.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

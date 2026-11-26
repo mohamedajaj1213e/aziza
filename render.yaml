@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: aziza
+    runtime: static
+    buildCommand: echo static
+    staticPublishPath: .
+    headers:
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=86400
+      - path: /css/*
+        name: Cache-Control
+        value: public, max-age=3600
+      - path: /js/*
+        name: Cache-Control
+        value: public, max-age=3600
