@@ -198,7 +198,8 @@ function hrefWith(base, params, key, value) {
 }
 
 function waLink(text) {
-  return "https://wa.me/" + CONFIG.whatsapp + "?text=" + encodeURIComponent(text);
+  const number = String(CONFIG.whatsapp).replace(/\D/g, "");
+  return "https://wa.me/" + number + "?text=" + encodeURIComponent(text);
 }
 
 function listingUrl(id) {
@@ -897,6 +898,7 @@ function renderAbout() {
   return `<div class="wrap page">
     ${crumbs([{ label: "المكتب" }])}
     <div class="page-intro">
+      <img class="about-logo" src="assets/logo.png" alt="شعار مكتب عزيزة" width="180" height="100">
       <p class="kicker">من نحن</p>
       <h1>مكتب عزيزة للوساطة</h1>
       <p class="muted prose">نعمل في البيع والشراء والتأجير داخل سوريا: سكن، تجارة، أراضٍ، مزارع، وسيارات. الإعلان عندنا يُظهر السعر والمكان، والوسيط يتابع المعاينة حتى الاتفاق.</p>
@@ -947,6 +949,7 @@ function renderFooter() {
   document.getElementById("footer").innerHTML = `<div class="wrap">
     <div class="foot-grid">
       <div>
+        <a class="foot-logo" href="#/"><img src="assets/logo.png" alt="شعار مكتب عزيزة" width="140" height="78"></a>
         <span class="foot-brand">عزيزة</span>
         <p>بيع وشراء وتأجير في المحافظات السورية، مع خريطة لكل إعلان.</p>
         <p style="margin-top:10px"><a class="ltr" href="tel:${esc(CONFIG.phone)}">${esc(CONFIG.phoneDisplay)}</a></p>

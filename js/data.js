@@ -8,12 +8,12 @@
 
 const CONFIG = {
   name: "عزيزة",
-  phone: "0944000000",
-  phoneDisplay: "0944 000 000",
-  whatsapp: "963944000000",
-  hours: "يومياً من 9 صباحاً حتى 8 مساءً",
-  address: "دمشق، المالكي",
-  office: { lat: 33.5162, lng: 36.2814 }
+  phone: "0937174280",
+  phoneDisplay: "0937174280",
+  whatsapp: "963937174280",
+  hours: "يومياً من 11 صباحاً حتى 12 مساءً",
+  address: "إدلب، الدانا، شارع الكهرباء",
+  office: { lat: 36.2136, lng: 36.7704 }
 };
 
 const TYPES = [
