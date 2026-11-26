@@ -743,6 +743,7 @@ function renderProperty(route) {
       <div>
         <div class="gallery-main"><img id="gallery-main" src="${esc(activeGallery[0])}" alt="${esc(item.title)}"></div>
         <div class="thumbs">${shots}</div>
+        ${(item.videos || []).length ? `<div class="prop-videos">${item.videos.map((url) => `<video class="prop-video" controls preload="metadata" src="${esc(url)}"></video>`).join("")}</div>` : ""}
         <div class="spec-grid">${specs}</div>
         <div class="block" id="prop-map">
           <h2>الموقع على الخريطة</h2>
@@ -985,7 +986,7 @@ function adminDesk() {
       <div class="page-intro">
         <p class="kicker">للموظف</p>
         <h1>إضافة البيوت وحذفها</h1>
-        <p class="muted">البيت الجديد يظهر في الموقع فور الحفظ. إن تُرك مكان الخريطة فارغاً يُثبَّت الدبوس في وسط المحافظة.</p>
+        <p class="muted">أضف صور العقار وفيديو إن وُجد، ثم انقر على الخريطة لتحديد موقعه. يظهر الإعلان للزوار فور الحفظ.</p>
       </div>
       <button class="btn btn-line" type="button" id="admin-logout">خروج</button>
     </div>
@@ -1045,9 +1046,19 @@ function adminDesk() {
           <label class="field wide">المزايا، مفصولة بفاصلة
             <input name="features" placeholder="كهرباء، ماء، واجهة حجرية">
           </label>
-          <label class="field wide">رابط صورة https اختياري
-            <input name="photo" inputmode="url" placeholder="https://">
+          <label class="field wide">صور العقار
+            <input name="photos" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple>
           </label>
+          <label class="field wide">فيديو العقار
+            <input name="videos" type="file" accept="video/mp4,video/webm" multiple>
+          </label>
+          <div class="wide">
+            <span class="field">موقع العقار على الخريطة</span>
+            <div id="admin-map" class="map admin-map" aria-label="خريطة تحديد موقع العقار"></div>
+            <p class="fine">انقر مكان العقار. إن لم تحدد نقطة يُستخدم وسط المحافظة.</p>
+            <input name="lat" type="hidden">
+            <input name="lng" type="hidden">
+          </div>
           <label class="checkline wide"><input name="atOffice" type="checkbox"> تثبيت الدبوس عند مقر المكتب</label>
           <label class="checkline"><input name="offer" type="checkbox"> عرض بسعر أخفض</label>
           <label class="field">السعر القديم
@@ -1081,12 +1092,14 @@ async function mountAdmin() {
   } catch (error) {
     message = "تعذّر الاتصال بالسيرفر. افتح الموقع من خلال السيرفر وليس كملف محفوظ.";
   }
+  destroyAdminMap();
   root.innerHTML = signedIn ? adminDesk() : adminLogin(message);
   root.onsubmit = onAdminSubmit;
   root.onclick = onAdminClick;
   const type = root.querySelector('[name="type"]');
   const form = root.querySelector("#admin-add");
   if (type && form) type.onchange = () => form.classList.toggle("is-car", type.value === "car");
+  if (form) mountAdminMap(form);
 }
 
 async function onAdminSubmit(event) {
@@ -1105,19 +1118,89 @@ async function onAdminSubmit(event) {
       await mountAdmin();
       return;
     }
-    const data = Object.fromEntries(new FormData(form).entries());
+    const button = form.querySelector('[type="submit"]');
+    if (button) button.disabled = true;
+    const data = {};
+    new FormData(form).forEach((value, key) => {
+      if (value instanceof File) return;
+      data[key] = value;
+    });
     data.offer = form.querySelector('[name="offer"]').checked;
     if (form.querySelector('[name="atOffice"]').checked) {
       data.lat = CONFIG.office.lat;
       data.lng = CONFIG.office.lng;
     }
+    data.photos = await uploadMedia(form.querySelector('[name="photos"]').files);
+    data.videos = await uploadMedia(form.querySelector('[name="videos"]').files);
     const saved = await staffApi("/api/listings", { method: "POST", body: JSON.stringify(data) });
     applyListings(saved.listings);
     toast(saved.warning || "أُضيف الإعلان");
     await mountAdmin();
   } catch (err) {
     if (error) error.textContent = err.message;
+    const button = form.querySelector('[type="submit"]');
+    if (button) button.disabled = false;
   }
+}
+
+async function uploadMedia(fileList) {
+  const files = Array.from(fileList || []).filter((file) => file && file.size > 0);
+  if (!files.length) return [];
+  const body = new FormData();
+  files.forEach((file) => body.append("files", file));
+  const res = await fetch("/api/uploads", { method: "POST", credentials: "same-origin", body });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "تعذّر رفع الملفات.");
+  return (data.files || []).map((file) => file.url);
+}
+
+let adminMap = null;
+
+function destroyAdminMap() {
+  if (adminMap) {
+    adminMap.remove();
+    adminMap = null;
+  }
+}
+
+function mountAdminMap(form) {
+  destroyAdminMap();
+  const el = document.getElementById("admin-map");
+  if (!el || typeof L === "undefined") return;
+  const latInput = form.querySelector('[name="lat"]');
+  const lngInput = form.querySelector('[name="lng"]');
+  const govSelect = form.querySelector('[name="gov"]');
+  const officeBox = form.querySelector('[name="atOffice"]');
+  const start = govById[govSelect.value] || { lat: CONFIG.office.lat, lng: CONFIG.office.lng };
+  const map = L.map(el, { scrollWheelZoom: false }).setView([start.lat, start.lng], 12);
+  adminMap = map;
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: "&copy; OpenStreetMap"
+  }).addTo(map);
+  let marker = null;
+  function place(lat, lng, zoom) {
+    latInput.value = Number(lat).toFixed(6);
+    lngInput.value = Number(lng).toFixed(6);
+    if (marker) marker.setLatLng([lat, lng]);
+    else marker = L.marker([lat, lng], { icon: makeIcon({ deal: "sale" }) }).addTo(map);
+    if (zoom) map.setView([lat, lng], zoom);
+  }
+  map.on("click", (event) => {
+    officeBox.checked = false;
+    place(event.latlng.lat, event.latlng.lng);
+  });
+  govSelect.addEventListener("change", () => {
+    if (latInput.value) return;
+    const next = govById[govSelect.value];
+    if (next) map.setView([next.lat, next.lng], 11);
+  });
+  officeBox.addEventListener("change", () => {
+    if (!officeBox.checked) return;
+    place(CONFIG.office.lat, CONFIG.office.lng, 15);
+  });
+  map.on("click", () => map.scrollWheelZoom.enable());
+  setTimeout(() => map.invalidateSize(), 200);
 }
 
 async function onAdminClick(event) {
@@ -1324,6 +1407,7 @@ function render(options = {}) {
   if (flash && flash.view !== route.name) flash = null;
   const open = document.querySelector(".filters-wrap");
   if (open) filtersOpen = open.open;
+  destroyAdminMap();
   destroyMap();
   let html = "";
   let title = "مكتب عزيزة العقاري";

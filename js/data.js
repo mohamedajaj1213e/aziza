@@ -846,7 +846,7 @@ LISTINGS.forEach((item, i) => {
 });
 
 function imagesOf(item) {
-  if (Array.isArray(item.photos) && item.photos.length) return item.photos.slice(0, 6);
+  if (Array.isArray(item.photos) && item.photos.length) return item.photos.slice(0, 8);
   const list = PHOTO[item.type] || PHOTO.house;
   const start = item.img || 0;
   return [0, 1, 2].map((n) => list[(start + n) % list.length]);

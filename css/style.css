@@ -650,6 +650,14 @@ select {
   border: 1px solid var(--line);
 }
 .map-lg { height: min(70vh, 720px); min-height: 480px; }
+.admin-map { height: 280px; margin-top: 8px; }
+.prop-videos { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.prop-video {
+  width: 100%;
+  max-height: 480px;
+  border-radius: 18px;
+  background: #111;
+}
 .map-fallback {
   display: grid;
   place-items: center;

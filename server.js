@@ -8,6 +8,10 @@ const crypto = require("crypto");
 const ROOT = __dirname;
 const PORT = Number(process.env.PORT) || 8765;
 const DATA_FILE = path.join(ROOT, "data", "listings.json");
+const UPLOAD_DIR = path.join(ROOT, "uploads");
+const IMAGE_MAX = 8 * 1024 * 1024;
+const VIDEO_MAX = 40 * 1024 * 1024;
+const UPLOAD_MAX = 80 * 1024 * 1024;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
 const STAFF_SALT = "d1cb9746cf15edda77bbaee720193c5e";
 const STAFF_HASH = "979971d6bb9277f609752e5f52f2830eca478d0ac5999fb3b1160ed1c28b3129";
@@ -50,6 +54,9 @@ const MIME = {
   ".jpeg": "image/jpeg",
   ".svg": "image/svg+xml",
   ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
   ".ico": "image/x-icon",
   ".txt": "text/plain; charset=utf-8"
 };
@@ -245,6 +252,9 @@ function createListing(body) {
     .filter(Boolean)
     .slice(0, 12);
   const photo = clean(body.photo, 400);
+  const photos = mediaUrls(body.photos, 8, isPhotoUrl);
+  const videos = mediaUrls(body.videos, 2, isVideoUrl);
+  if (isPhotoUrl(photo) && photos.indexOf(photo) < 0) photos.unshift(photo);
   const offer = body.offer === true || body.offer === "true" || body.offer === "on";
   const oldPrice = Number(body.oldPrice);
   if (offer && (!Number.isFinite(oldPrice) || oldPrice <= price)) {
@@ -296,8 +306,121 @@ function createListing(body) {
     item.offer = true;
     item.oldPrice = oldPrice;
   }
-  if (/^https:\/\/.+/i.test(photo)) item.photos = [photo];
+  if (photos.length) item.photos = photos.slice(0, 8);
+  if (videos.length) item.videos = videos;
   return item;
+}
+
+function mediaUrls(value, limit, accept) {
+  const list = Array.isArray(value) ? value : [];
+  return list.map((entry) => clean(entry, 240)).filter(accept).slice(0, limit);
+}
+
+function isPhotoUrl(url) {
+  return /^\/uploads\/[a-f0-9]{24}\.(jpe?g|png|webp|gif)$/i.test(url) || /^https:\/\/\S+$/i.test(url);
+}
+
+function isVideoUrl(url) {
+  return /^\/uploads\/[a-f0-9]{24}\.(mp4|webm)$/i.test(url);
+}
+
+function sniffMedia(buf) {
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return { ext: "jpg", kind: "image" };
+  if (buf.length >= 8 && buf[0] === 0x89 && buf.toString("ascii", 1, 4) === "PNG") return { ext: "png", kind: "image" };
+  if (buf.length >= 6 && buf.toString("ascii", 0, 4) === "GIF8") return { ext: "gif", kind: "image" };
+  if (buf.length >= 12 && buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WEBP") return { ext: "webp", kind: "image" };
+  if (buf.length >= 12 && buf.toString("ascii", 4, 8) === "ftyp") return { ext: "mp4", kind: "video" };
+  if (buf.length >= 4 && buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) return { ext: "webm", kind: "video" };
+  return null;
+}
+
+function parseMultipart(buffer, boundary) {
+  const files = [];
+  const marker = Buffer.from("--" + boundary);
+  const sep = Buffer.from("\r\n--" + boundary);
+  let cursor = buffer.indexOf(marker);
+  if (cursor < 0) return files;
+  cursor += marker.length;
+  while (cursor < buffer.length) {
+    if (buffer.subarray(cursor, cursor + 2).equals(Buffer.from("--"))) break;
+    if (buffer.subarray(cursor, cursor + 2).equals(Buffer.from("\r\n"))) cursor += 2;
+    const next = buffer.indexOf(sep, cursor);
+    const chunk = buffer.subarray(cursor, next === -1 ? buffer.length : next);
+    const splitAt = chunk.indexOf(Buffer.from("\r\n\r\n"));
+    if (splitAt > 0) {
+      const headers = chunk.subarray(0, splitAt).toString("utf8");
+      const body = chunk.subarray(splitAt + 4);
+      if (/filename="/i.test(headers) && body.length) files.push(body);
+    }
+    if (next === -1) break;
+    cursor = next + sep.length;
+  }
+  return files;
+}
+
+function readUploads(req) {
+  return new Promise((resolve, reject) => {
+    const header = String(req.headers["content-type"] || "");
+    const match = header.match(/boundary=(?:"([^"]+)"|([^;]+))/i);
+    if (!match) {
+      reject(Object.assign(new Error("ارفع الصور أو الفيديو من النموذج."), { status: 400 }));
+      return;
+    }
+    const chunks = [];
+    let size = 0;
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > UPLOAD_MAX) {
+        reject(Object.assign(new Error("حجم الملفات أكبر من المسموح."), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      try {
+        resolve(parseMultipart(Buffer.concat(chunks), match[1] || match[2]));
+      } catch (error) {
+        reject(Object.assign(new Error("تعذّر قراءة الملفات."), { status: 400 }));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+async function saveUploads(req) {
+  const parts = await readUploads(req);
+  if (!parts.length) throw Object.assign(new Error("اختر صورة أو فيديو."), { status: 400 });
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+  const saved = [];
+  let images = 0;
+  let videos = 0;
+  for (const body of parts) {
+    const kind = sniffMedia(body);
+    if (!kind) throw Object.assign(new Error("يُقبل JPG وPNG وWEBP وGIF وMP4 وWEBM فقط."), { status: 400 });
+    const max = kind.kind === "video" ? VIDEO_MAX : IMAGE_MAX;
+    if (body.length > max) {
+      throw Object.assign(new Error(kind.kind === "video" ? "الفيديو أكبر من 40 ميغابايت." : "الصورة أكبر من 8 ميغابايت."), { status: 413 });
+    }
+    if (kind.kind === "video") videos += 1;
+    else images += 1;
+    if (images > 8 || videos > 2) throw Object.assign(new Error("الحد 8 صور وفيديوهان لكل إعلان."), { status: 400 });
+    const name = crypto.randomBytes(12).toString("hex") + "." + kind.ext;
+    fs.writeFileSync(path.join(UPLOAD_DIR, name), body);
+    saved.push({ url: "/uploads/" + name, kind: kind.kind });
+  }
+  return saved;
+}
+
+function removeUploads(item) {
+  const urls = [].concat(item.photos || [], item.videos || []);
+  urls.forEach((url) => {
+    if (!isPhotoUrl(url) && !isVideoUrl(url)) return;
+    if (!String(url).startsWith("/uploads/")) return;
+    const name = path.basename(url);
+    if (!/^[a-f0-9]{24}\.(jpe?g|png|webp|gif|mp4|webm)$/i.test(name)) return;
+    fs.unlink(path.join(UPLOAD_DIR, name), () => {});
+  });
 }
 
 function githubHeaders() {
@@ -411,7 +534,7 @@ function serveStatic(req, res, pathname) {
       return;
     }
     const type = MIME[path.extname(file).toLowerCase()] || "application/octet-stream";
-    const cache = /\.(png|jpe?g|svg|webp|ico)$/i.test(file)
+    const cache = /\.(png|jpe?g|gif|svg|webp|ico|mp4|webm)$/i.test(file)
       ? "public, max-age=86400"
       : "no-cache";
     res.writeHead(200, {
@@ -474,6 +597,11 @@ async function handleApi(req, res, parts) {
     return;
   }
 
+  if (method === "POST" && name === "uploads") {
+    const files = await saveUploads(req);
+    send(res, 201, { files });
+    return;
+  }
   if (method === "POST" && name === "listings" && !id) {
     const body = await readBody(req);
     const item = createListing(body);
@@ -488,6 +616,7 @@ async function handleApi(req, res, parts) {
       send(res, 404, { error: "الإعلان غير موجود." });
       return;
     }
+    removeUploads(listings[index]);
     listings.splice(index, 1);
     const saved = await persist();
     send(res, 200, Object.assign({ listings }, saved));
