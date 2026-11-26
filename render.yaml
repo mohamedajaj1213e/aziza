@@ -1,16 +1,13 @@
 services:
   - type: web
     name: aziza
-    runtime: static
-    buildCommand: echo static
-    staticPublishPath: .
-    headers:
-      - path: /assets/*
-        name: Cache-Control
-        value: public, max-age=86400
-      - path: /css/*
-        name: Cache-Control
-        value: public, max-age=3600
-      - path: /js/*
-        name: Cache-Control
-        value: public, max-age=3600
+    runtime: node
+    buildCommand: npm install
+    startCommand: node server.js
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false

@@ -929,6 +929,222 @@ function renderFavorites() {
   </div>`;
 }
 
+function applyListings(items) {
+  if (!Array.isArray(items)) return;
+  LISTINGS.splice(0, LISTINGS.length, ...items);
+}
+
+function refreshListings() {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000);
+  return fetch("/api/listings", { signal: controller.signal, headers: { Accept: "application/json" } })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      if (data && Array.isArray(data.listings)) applyListings(data.listings);
+    })
+    .catch(() => {})
+    .finally(() => clearTimeout(timer));
+}
+
+async function staffApi(url, options) {
+  const res = await fetch(url, Object.assign({
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", Accept: "application/json" }
+  }, options || {}));
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "تعذّر تنفيذ الطلب.");
+  return data;
+}
+
+function adminLogin(message) {
+  return `<div class="page-intro">
+      <p class="kicker">للموظف</p>
+      <h1>دخول لوحة المكتب</h1>
+      <p class="muted">من هنا يضيف الموظف بيتاً أو يحذف إعلاناً، ويظهر التغيير للزوار.</p>
+    </div>
+    <form id="admin-login" class="panel" style="max-width:420px">
+      <label class="field">كلمة المرور
+        <input name="password" type="password" required autocomplete="current-password">
+      </label>
+      <p class="form-error">${esc(message || "")}</p>
+      <button class="btn btn-ink" type="submit">دخول</button>
+    </form>`;
+}
+
+function adminDesk() {
+  const types = TYPES.map((type) => `<option value="${esc(type.id)}"${type.id === "house" ? " selected" : ""}>${esc(type.name)}</option>`).join("");
+  const govs = GOVERNORATES.map((gov) => `<option value="${esc(gov.id)}"${gov.id === "idlib" ? " selected" : ""}>${esc(gov.name)}</option>`).join("");
+  const rows = LISTINGS.map((item) => `<article class="admin-row">
+      <div>
+        <strong>${esc(item.title)}</strong>
+        <p>${esc(typeById[item.type]?.singular || "")} · ${esc(dealLabel(item.deal))} · ${esc(item.city)} · ${money(item.price)}</p>
+      </div>
+      <button class="btn btn-line btn-sm" type="button" data-delete="${esc(item.id)}">حذف</button>
+    </article>`).join("");
+  return `<div class="admin-head">
+      <div class="page-intro">
+        <p class="kicker">للموظف</p>
+        <h1>إضافة البيوت وحذفها</h1>
+        <p class="muted">البيت الجديد يظهر في الموقع فور الحفظ. إن تُرك مكان الخريطة فارغاً يُثبَّت الدبوس في وسط المحافظة.</p>
+      </div>
+      <button class="btn btn-line" type="button" id="admin-logout">خروج</button>
+    </div>
+    <div class="admin-grid">
+      <form id="admin-add" class="panel">
+        <div class="admin-fields">
+          <label class="field wide">عنوان الإعلان
+            <input name="title" required maxlength="140" placeholder="منزل عربي في الدانا">
+          </label>
+          <label class="field">القسم
+            <select name="type">${types}</select>
+          </label>
+          <label class="field">الغرض
+            <select name="deal"><option value="sale">للبيع</option><option value="rent">للإيجار</option></select>
+          </label>
+          <label class="field">المحافظة
+            <select name="gov">${govs}</select>
+          </label>
+          <label class="field">المدينة أو الحي
+            <input name="city" required maxlength="80" placeholder="الدانا">
+          </label>
+          <label class="field wide">العنوان
+            <input name="address" required maxlength="160" placeholder="شارع الكهرباء">
+          </label>
+          <label class="field">السعر بالدولار
+            <input name="price" required inputmode="decimal" placeholder="85000">
+          </label>
+          <label class="field property-only">المساحة م²
+            <input name="area" inputmode="decimal" placeholder="180">
+          </label>
+          <label class="field property-only">الغرف
+            <input name="rooms" inputmode="numeric" placeholder="4">
+          </label>
+          <label class="field property-only">الحمامات
+            <input name="baths" inputmode="numeric" placeholder="2">
+          </label>
+          <label class="field wide property-only">الطابق أو التوزيع
+            <input name="floor" maxlength="40" placeholder="أرضي">
+          </label>
+          <div class="car-only">
+            <label class="field">سنة السيارة
+              <input name="year" inputmode="numeric" placeholder="2019">
+            </label>
+            <label class="field">المسافة كم
+              <input name="km" inputmode="numeric" placeholder="70000">
+            </label>
+            <label class="field">الوقود
+              <select name="fuel"><option>بنزين</option><option>ديزل</option><option>كهرباء</option></select>
+            </label>
+            <label class="field">ناقل الحركة
+              <select name="gearbox"><option>أوتوماتيك</option><option>عادي</option></select>
+            </label>
+          </div>
+          <label class="field wide">الوصف
+            <textarea name="description" required maxlength="2000" placeholder="صف البيت: المساحة، الحالة، وما يميزه."></textarea>
+          </label>
+          <label class="field wide">المزايا، مفصولة بفاصلة
+            <input name="features" placeholder="كهرباء، ماء، واجهة حجرية">
+          </label>
+          <label class="field wide">رابط صورة https اختياري
+            <input name="photo" inputmode="url" placeholder="https://">
+          </label>
+          <label class="checkline wide"><input name="atOffice" type="checkbox"> تثبيت الدبوس عند مقر المكتب</label>
+          <label class="checkline"><input name="offer" type="checkbox"> عرض بسعر أخفض</label>
+          <label class="field">السعر القديم
+            <input name="oldPrice" inputmode="decimal" placeholder="90000">
+          </label>
+        </div>
+        <p class="form-error" id="admin-error"></p>
+        <button class="btn btn-ink" type="submit">حفظ الإعلان</button>
+      </form>
+      <aside class="panel">
+        <h2>الإعلانات الحالية</h2>
+        <div class="admin-list">${rows || "<p class='muted'>لا توجد إعلانات.</p>"}</div>
+      </aside>
+    </div>`;
+}
+
+function renderAdmin() {
+  mapPayload = null;
+  return `<div class="wrap page" id="admin-root"><p class="muted">جاري فتح لوحة الموظف…</p></div>`;
+}
+
+async function mountAdmin() {
+  const root = document.getElementById("admin-root");
+  if (!root) return;
+  let signedIn = false;
+  let message = "";
+  try {
+    const session = await staffApi("/api/session");
+    signedIn = session.ok;
+    if (!signedIn && session.ready === false) message = "كلمة مرور الموظف غير مضبوطة على السيرفر.";
+  } catch (error) {
+    message = "تعذّر الاتصال بالسيرفر. افتح الموقع من خلال السيرفر وليس كملف محفوظ.";
+  }
+  root.innerHTML = signedIn ? adminDesk() : adminLogin(message);
+  root.onsubmit = onAdminSubmit;
+  root.onclick = onAdminClick;
+  const type = root.querySelector('[name="type"]');
+  const form = root.querySelector("#admin-add");
+  if (type && form) type.onchange = () => form.classList.toggle("is-car", type.value === "car");
+}
+
+async function onAdminSubmit(event) {
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement)) return;
+  if (form.id !== "admin-login" && form.id !== "admin-add") return;
+  event.preventDefault();
+  const error = form.querySelector(".form-error");
+  if (error) error.textContent = "";
+  try {
+    if (form.id === "admin-login") {
+      await staffApi("/api/login", {
+        method: "POST",
+        body: JSON.stringify({ password: new FormData(form).get("password") })
+      });
+      await mountAdmin();
+      return;
+    }
+    const data = Object.fromEntries(new FormData(form).entries());
+    data.offer = form.querySelector('[name="offer"]').checked;
+    if (form.querySelector('[name="atOffice"]').checked) {
+      data.lat = CONFIG.office.lat;
+      data.lng = CONFIG.office.lng;
+    }
+    const saved = await staffApi("/api/listings", { method: "POST", body: JSON.stringify(data) });
+    applyListings(saved.listings);
+    toast(saved.warning || "أُضيف الإعلان");
+    await mountAdmin();
+  } catch (err) {
+    if (error) error.textContent = err.message;
+  }
+}
+
+async function onAdminClick(event) {
+  const root = event.currentTarget;
+  if (event.target.id === "admin-logout") {
+    await staffApi("/api/logout", { method: "POST", body: "{}" }).catch(() => {});
+    await mountAdmin();
+    return;
+  }
+  const button = event.target.closest("[data-delete]");
+  if (!button) return;
+  const item = byId(button.dataset.delete);
+  if (!item || !confirm("حذف «" + item.title + "» من الموقع؟")) return;
+  button.disabled = true;
+  try {
+    const saved = await staffApi("/api/listings/" + encodeURIComponent(item.id), { method: "DELETE" });
+    applyListings(saved.listings);
+    toast(saved.warning || "حُذف الإعلان");
+    await mountAdmin();
+  } catch (err) {
+    button.disabled = false;
+    const error = root.querySelector("#admin-error");
+    if (error) error.textContent = err.message;
+    else toast(err.message);
+  }
+}
+
 function renderMissing() {
   mapPayload = null;
   return `<div class="wrap page"><div class="empty"><h3>الصفحة غير موجودة</h3><p>ربما نُقل الإعلان أو الرابط ناقص.</p><a class="btn btn-ink" href="#/">العودة للرئيسية</a></div></div>`;
@@ -968,7 +1184,7 @@ function renderFooter() {
         <ul>${pages.map(([href, label]) => `<li><a href="${href}">${label}</a></li>`).join("")}</ul>
       </div>
     </div>
-    <div class="legal"><span>© ${new Date().getFullYear()} مكتب عزيزة العقاري</span><span>بيع · شراء · تأجير</span></div>
+    <div class="legal"><span>© ${new Date().getFullYear()} مكتب عزيزة العقاري</span><span>بيع · شراء · تأجير</span><a href="#/admin">لوحة الموظف</a></div>
   </div>`;
 }
 
@@ -1151,6 +1367,9 @@ function render(options = {}) {
   } else if (route.name === "favorites") {
     html = renderFavorites();
     title = "المفضلة | عزيزة";
+  } else if (route.name === "admin") {
+    html = renderAdmin();
+    title = "لوحة الموظف | عزيزة";
   } else html = renderMissing();
 
   view.innerHTML = html;
@@ -1162,6 +1381,7 @@ function render(options = {}) {
   updateFavCount();
   closeNav();
   mountMap();
+  if (route.name === "admin") mountAdmin();
 
   const jump = route.params.get("go");
   if (jump) {
@@ -1248,6 +1468,7 @@ function bind() {
   document.addEventListener("submit", (event) => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement)) return;
+    if (form.id === "admin-login" || form.id === "admin-add") return;
     if (form.id === "hero-search" || form.dataset.filterForm) {
       event.preventDefault();
       const base = form.dataset.filterForm || "/listings";
@@ -1293,5 +1514,5 @@ function bind() {
   render();
 }
 
-bind();
+refreshListings().finally(bind);
 })();

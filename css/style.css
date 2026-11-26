@@ -476,6 +476,52 @@ h3 { font-weight: 600; }
   width: auto;
   margin-bottom: 12px;
 }
+.admin-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-end;
+}
+.admin-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr);
+  gap: 18px;
+  align-items: start;
+}
+.admin-fields,
+.is-car .car-only {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.admin-fields .wide { grid-column: 1 / -1; }
+.car-only { display: none; }
+.is-car .property-only { display: none; }
+.is-car .car-only { grid-column: 1 / -1; }
+.admin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 760px;
+  overflow: auto;
+}
+.admin-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.admin-row p { margin: 0; color: var(--muted); font-size: 13px; }
+.checkline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 14px;
+}
+.checkline input { width: auto; }
 .crumbs {
   display: flex;
   flex-wrap: wrap;
@@ -952,7 +998,11 @@ select {
   .services,
   .steps,
   .split,
-  .foot-grid { grid-template-columns: 1fr; }
+  .foot-grid,
+  .admin-grid,
+  .admin-fields,
+  .is-car .car-only { grid-template-columns: 1fr; }
+  .admin-head { flex-direction: column; align-items: flex-start; }
   .hero-visual img { height: 280px; }
   .search-grid { grid-template-columns: 1fr 1fr; }
   .search-grid .field-q,

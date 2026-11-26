@@ -3,7 +3,8 @@
    - phone: الرقم المحلي كما يُطلب من الجهاز
    - phoneDisplay: الشكل الذي يظهر في الموقع
    - whatsapp: رقم دولي بدون + أو أصفار، مثل 963944123456
-   لإضافة إعلان انسخ عنصراً داخل LISTINGS وغيّر id.
+   لإضافة إعلان أو حذفه افتح لوحة الموظف: #/admin
+   قائمة LISTINGS تبقى نسخة احتياطية إذا تعذّر الاتصال بالسيرفر.
 */
 
 const CONFIG = {
@@ -845,6 +846,7 @@ LISTINGS.forEach((item, i) => {
 });
 
 function imagesOf(item) {
+  if (Array.isArray(item.photos) && item.photos.length) return item.photos.slice(0, 6);
   const list = PHOTO[item.type] || PHOTO.house;
   const start = item.img || 0;
   return [0, 1, 2].map((n) => list[(start + n) % list.length]);
