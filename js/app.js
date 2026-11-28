@@ -935,6 +935,22 @@ function applyListings(items) {
   LISTINGS.splice(0, LISTINGS.length, ...items);
 }
 
+function recordVisit() {
+  if (parseRoute().name === "admin") return;
+  fetch("/api/visit", { method: "POST", credentials: "same-origin" }).catch(() => {});
+}
+
+async function loadVisitCount() {
+  const el = document.getElementById("visit-count");
+  if (!el) return;
+  try {
+    const data = await staffApi("/api/visits");
+    el.textContent = String(data.today || 0);
+  } catch (error) {
+    el.textContent = "—";
+  }
+}
+
 function refreshListings() {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 4000);
@@ -987,6 +1003,10 @@ function adminDesk() {
         <p class="kicker">للموظف</p>
         <h1>إضافة البيوت وحذفها</h1>
         <p class="muted">أضف صور العقار وفيديو إن وُجد، ثم انقر على الخريطة لتحديد موقعه. يظهر الإعلان للزوار فور الحفظ.</p>
+      </div>
+      <div class="visit-card panel">
+        <b id="visit-count">…</b>
+        <span>زيارات اليوم</span>
       </div>
       <button class="btn btn-line" type="button" id="admin-logout">خروج</button>
     </div>
@@ -1100,6 +1120,7 @@ async function mountAdmin() {
   const form = root.querySelector("#admin-add");
   if (type && form) type.onchange = () => form.classList.toggle("is-car", type.value === "car");
   if (form) mountAdminMap(form);
+  if (signedIn) loadVisitCount();
 }
 
 async function onAdminSubmit(event) {
@@ -1596,6 +1617,7 @@ function bind() {
 
   window.addEventListener("hashchange", () => render());
   render();
+  recordVisit();
 }
 
 refreshListings().finally(bind);

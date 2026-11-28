@@ -8,6 +8,7 @@ const crypto = require("crypto");
 const ROOT = __dirname;
 const PORT = Number(process.env.PORT) || 8765;
 const DATA_FILE = path.join(ROOT, "data", "listings.json");
+const VISITS_FILE = path.join(ROOT, "data", "visits.json");
 const UPLOAD_DIR = path.join(ROOT, "uploads");
 const IMAGE_MAX = 8 * 1024 * 1024;
 const VIDEO_MAX = 40 * 1024 * 1024;
@@ -64,6 +65,7 @@ const MIME = {
 const BLOCKED = new Set(["server.js", "package.json", "package-lock.json", "render.yaml"]);
 
 let listings = [];
+let visits = {};
 let githubSha = "";
 let writeChain = Promise.resolve();
 const sessions = new Map();
@@ -76,6 +78,42 @@ function loadLocal() {
 
 function today() {
   return new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+function loadVisits() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(VISITS_FILE, "utf8"));
+    visits = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch (error) {
+    visits = {};
+  }
+}
+
+function saveVisits() {
+  const keys = Object.keys(visits).sort().slice(-14);
+  const keep = {};
+  keys.forEach((key) => {
+    keep[key] = visits[key];
+  });
+  visits = keep;
+  fs.mkdirSync(path.dirname(VISITS_FILE), { recursive: true });
+  fs.writeFileSync(VISITS_FILE, JSON.stringify(visits, null, 2) + "\n");
+}
+
+function visitCookie(day, req) {
+  const secure = req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
+  return "aziza_seen=" + day + "; HttpOnly; SameSite=Lax; Path=/; Max-Age=172800" + secure;
+}
+
+function recordVisit(req) {
+  const day = today();
+  const cookies = parseCookies(req);
+  const count = Number(visits[day]) || 0;
+  if (cookies.aziza_staff && currentSession(req)) return { today: count, cookie: "" };
+  if (cookies.aziza_seen === day) return { today: count, cookie: "" };
+  visits[day] = count + 1;
+  saveVisits();
+  return { today: visits[day], cookie: visitCookie(day, req) };
 }
 
 function clean(value, max) {
@@ -559,6 +597,11 @@ async function handleApi(req, res, parts) {
     send(res, 200, { listings });
     return;
   }
+  if (method === "POST" && name === "visit") {
+    const visit = recordVisit(req);
+    send(res, 200, { ok: true }, visit.cookie ? { "Set-Cookie": visit.cookie } : undefined);
+    return;
+  }
   if (method === "GET" && name === "session") {
     send(res, 200, { ok: Boolean(currentSession(req)), ready: staffReady() });
     return;
@@ -594,6 +637,12 @@ async function handleApi(req, res, parts) {
 
   if (!currentSession(req)) {
     send(res, 401, { error: "سجل الدخول أولاً." });
+    return;
+  }
+
+  if (method === "GET" && name === "visits") {
+    const day = today();
+    send(res, 200, { date: day, today: Number(visits[day]) || 0 });
     return;
   }
 
@@ -652,6 +701,7 @@ const server = http.createServer((req, res) => {
 
 async function boot() {
   loadLocal();
+  loadVisits();
   try {
     await Promise.race([
       loadRemote(),
